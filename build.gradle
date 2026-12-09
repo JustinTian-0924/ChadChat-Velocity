@@ -1,0 +1,112 @@
+plugins {
+    id 'java'
+    id 'com.gradleup.shadow' version '9.3.2'
+}
+
+group = 'basementhost.randomchad.chadchatvelocity'
+
+// Keep paired development builds in sync and allow a standalone repository checkout.
+def paperOverride = providers.gradleProperty('chadchatProjectDir').orNull
+def paperProject = file(paperOverride ?: '../Chadchat')
+def paperResources = new File(paperProject, 'src/main/resources')
+def paperPlugin = new File(paperResources, 'plugin.yml')
+def usePaperCheckout = paperPlugin.isFile()
+if (paperOverride != null && !usePaperCheckout) {
+    throw new GradleException('chadchatProjectDir must point to the ChadChat source directory.')
+}
+if (usePaperCheckout) {
+    def versionLine = paperPlugin.getText('UTF-8') =~ /(?m)^version:[ \t]*['"]?([0-9][0-9A-Za-z.+-]*)['"]?[ \t]*\r?$/
+    if (!versionLine.find()) {
+        throw new GradleException('Could not read the ChadChat version from plugin.yml.')
+    }
+    version = versionLine.group(1)
+} else {
+    version = providers.gradleProperty('bundledChadchatVersion').get()
+}
+def pluginVersion = project.version.toString()
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'papermc'
+        url = 'https://repo.papermc.io/repository/maven-public/'
+    }
+}
+
+def velocityApiVersion = providers.gradleProperty('velocityApiVersion').getOrElse('4.3.2-SNAPSHOT')
+dependencies {
+    compileOnly "com.velocitypowered:velocity-api:${velocityApiVersion}"
+    compileOnly 'com.google.inject:guice:7.0.0'
+    compileOnly 'org.slf4j:slf4j-api:2.0.17'
+    implementation 'org.yaml:snakeyaml:2.5'
+    implementation 'com.google.code.gson:gson:2.10.1'
+    implementation 'org.mariadb.jdbc:mariadb-java-client:3.5.7'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+if (usePaperCheckout) {
+    def storagePath = 'basementhost/randomchad/storage'
+    def filesToShare = ['MariaDb.java', 'ConfigSyncStore.java', 'ManagedConfig.java']
+    def paperJava = new File(paperProject, 'src/main/java')
+    def generatedSources = layout.buildDirectory.dir('generated/chadchat-java')
+    def syncChadChatSources = tasks.register('syncChadChatSources', Sync) {
+        from(paperJava) {
+            filesToShare.each { name -> include(storagePath + '/' + name) }
+        }
+        into(generatedSources)
+        doFirst {
+            filesToShare.each { name ->
+                if (!new File(paperJava, "${storagePath}/${name}").isFile()) {
+                    throw new GradleException("ChadChat storage source is missing: ${name}")
+                }
+            }
+        }
+    }
+    sourceSets.main.java.srcDir(generatedSources)
+    tasks.named('compileJava') {
+        dependsOn(syncChadChatSources)
+    }
+} else {
+    sourceSets.main.java.srcDir('src/compatibility/java')
+}
+
+tasks.named('compileJava') {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+def defaultsSource = usePaperCheckout
+        ? new File(paperResources, 'config.yml')
+        : file('src/compatibility/resources/chadchat-paper-defaults.yml')
+if (!defaultsSource.isFile()) {
+    throw new GradleException('The ChadChat configuration defaults are missing.')
+}
+tasks.named('processResources') {
+    inputs.property('pluginVersion', pluginVersion)
+    filesMatching('velocity-plugin.json') {
+        expand(pluginVersion: pluginVersion)
+    }
+    from(defaultsSource) {
+        rename { 'chadchat-paper-defaults.yml' }
+    }
+}
+
+tasks.named('jar') {
+    enabled = false
+}
+
+tasks.named('shadowJar') {
+    archiveClassifier = ''
+    relocate 'org.yaml.snakeyaml', 'basementhost.randomchad.velocity.lib.snakeyaml'
+    relocate 'com.google.gson', 'basementhost.randomchad.velocity.lib.gson'
+    mergeServiceFiles()
+}
+
+tasks.named('assemble') {
+    dependsOn(tasks.named('shadowJar'))
+}

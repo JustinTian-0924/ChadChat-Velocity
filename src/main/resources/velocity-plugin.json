@@ -1,0 +1,8 @@
+{
+  "id": "chadchatvelocity",
+  "name": "ChadChatVelocity",
+  "version": "${pluginVersion}",
+  "description": "Publishes versioned ChadChat configuration to a server group.",
+  "authors": ["Random_Chad"],
+  "main": "basementhost.randomchad.velocity.ChadChatVelocity"
+}

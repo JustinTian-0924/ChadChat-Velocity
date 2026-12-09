@@ -1,0 +1,58 @@
+# Language for proxy admin commands. Supported: en_us, zh_cn.
+language: en_us
+
+# Use the same MariaDB database as the Paper servers in this configuration group.
+mysql_settings:
+  host: ""
+  port: 3306
+  database: ""
+  user: ""
+  password: ""
+  ssl-mode: "disable"
+
+cross-server:
+  # Configure MariaDB and make the Paper servers followers before enabling.
+  enabled: false
+  server-group: "main"
+  # The proxy's ID must be different from every backend ID in the group.
+  server-id: "proxy-main"
+  priority: 100
+  poll-interval-seconds: 5
+
+# Shared settings use the existing ChadChat keys. Missing fields use the bundled Paper defaults.
+# Copy your current authoritative Paper settings here before first publish.
+# Change the shared settings, then run /ccv validate and /ccv publish.
+chat:
+  enabled: true
+  format: "{translate_button} {player_name}<white>: </white>{message}"
+
+# Additional shared sections: chat-limits, tracked-commands, moderation, staff-review, ignore-system.
+# Within translation, only default-language, supported-languages and quota are shared.
+
+# Add only the settings you want to override on Paper. Missing entries use the backend configuration.
+# Provider URLs and API keys stay outside the versioned configuration.
+managed: {}
+# Example:
+# managed:
+#   cross-server-chat:
+#     format: "<dark_gray>[{server}]</dark_gray> {translate_button} {player_name}: {message}"
+#   translation:
+#     enabled: true
+#     max-length: 200
+#     button:
+#       text: "[🌐]"
+#     provider:
+#       model: "gpt-6-luna"
+#   ai-moderation:
+#     enabled: true
+#     mode: "LOCAL_THEN_AI"
+#     trigger:
+#       review-safe-messages: false
+#       min-local-score: 70
+#     fallback:
+#       on-error: "LOCAL"
+#   # An explicit wordlists list replaces all backend wordlists. Omit to use local files.
+#   wordlists:
+#     - category: PROFANITY
+#       language: generic
+#       words: ["example-blocked-word"]

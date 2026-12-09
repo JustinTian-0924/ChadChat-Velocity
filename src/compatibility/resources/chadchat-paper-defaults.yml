@@ -1,0 +1,102 @@
+# Shared defaults from ChadChat 0.9.1.
+chat:
+  enabled: true
+  format: '{translate_button} {player_name}<white>: </white>{message}'
+  prefix-placeholder: '%luckperms_prefix%'
+  suffix-placeholder: '%luckperms_suffix%'
+  group-formats:
+    enabled: true
+    formats:
+    - permission: chadchat.format.admin
+      format: '{translate_button} <gold>[Admin]</gold> {player_prefix}{player_name}{player_suffix}<white>: </white>{message}'
+    - permission: chadchat.format.vip
+      format: '{translate_button} <gold>[VIP]</gold> {player_name}{player_suffix}<yellow>: </yellow>{message}'
+chat-limits:
+  messages:
+    enabled: true
+    max-count: 5
+    per-seconds: 20
+  characters:
+    enabled: true
+    max-count: 400
+    per-seconds: 60
+tracked-commands:
+  enabled: true
+  list:
+  - msg
+  - tell
+  - w
+  - me
+  - say
+  content-start-index:
+    msg: 2
+    tell: 2
+    w: 2
+    me: 1
+    say: 1
+moderation:
+  auto-mute:
+    enabled: true
+    operator-name: AutoModeration
+    strike-after-mute:
+      mode: set
+      value: 3
+    stages:
+    - threshold: 5
+      duration-seconds: 180
+    - threshold: 10
+      duration-seconds: 600
+    - threshold: 15
+      duration-seconds: 3600
+  strike-decay:
+    enabled: true
+    interval-seconds: 1800
+    amount: 3
+staff-review:
+  enabled: true
+  permission: chadchat.notify.review
+  notify-self: false
+ignore-system:
+  enabled: true
+  blocked-message-display:
+    mode: hidden
+    format: ''
+translation:
+  default-language: en
+  supported-languages:
+  - en
+  - fr
+  - de
+  - es
+  - ru
+  - zh-CN
+  - zh-TW
+  - ja
+  - hi
+  - ar
+  - ko
+  - nl
+  quota:
+    enabled: true
+    first-join:
+      enabled: true
+      amount: 20
+    groups:
+      default:
+        permission: chadchat.quota.group.default
+        priority: 1
+        refill-amount: 1
+        refill-interval-seconds: 1800
+        max-quota: 20
+      vip:
+        permission: chadchat.quota.group.vip
+        priority: 10
+        refill-amount: 3
+        refill-interval-seconds: 1800
+        max-quota: 60
+      premium:
+        permission: chadchat.quota.group.premium
+        priority: 20
+        refill-amount: 5
+        refill-interval-seconds: 900
+        max-quota: 120
