@@ -31,9 +31,12 @@ chat:
 
 # Add only the settings you want to override on Paper. Missing entries use the backend configuration.
 # Provider URLs and API keys stay outside the versioned configuration.
+# To route Paper AI calls through Velocity, enable the separate ai-gateway.yml and publish managed.ai-gateway.enabled.
 managed: {}
 # Example:
 # managed:
+#   ai-gateway:
+#     enabled: true
 #   cross-server-chat:
 #     format: "<dark_gray>[{server}]</dark_gray> {translate_button} {player_name}: {message}"
 #   translation:

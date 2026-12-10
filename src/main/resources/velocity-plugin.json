@@ -2,7 +2,7 @@
   "id": "chadchatvelocity",
   "name": "ChadChatVelocity",
   "version": "${pluginVersion}",
-  "description": "Publishes versioned ChadChat configuration to a server group.",
+  "description": "Publishes ChadChat configuration and can relay translation and AI moderation for a server group.",
   "authors": ["Random_Chad"],
   "main": "basementhost.randomchad.velocity.ChadChatVelocity"
 }

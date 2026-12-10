@@ -33,6 +33,7 @@ repositories {
     }
 }
 
+// verified with 4.3.2-SNAPSHOT build 54 && 58.
 def velocityApiVersion = providers.gradleProperty('velocityApiVersion').getOrElse('4.3.2-SNAPSHOT')
 dependencies {
     compileOnly "com.velocitypowered:velocity-api:${velocityApiVersion}"
@@ -51,7 +52,8 @@ java {
 
 if (usePaperCheckout) {
     def storagePath = 'basementhost/randomchad/storage'
-    def filesToShare = ['MariaDb.java', 'ConfigSyncStore.java', 'ManagedConfig.java']
+    def filesToShare = ['MariaDb.java', 'ConfigSyncStore.java', 'ManagedConfig.java',
+                          'AiGatewayRequest.java', 'AiGatewayStore.java']
     def paperJava = new File(paperProject, 'src/main/java')
     def generatedSources = layout.buildDirectory.dir('generated/chadchat-java')
     def syncChadChatSources = tasks.register('syncChadChatSources', Sync) {

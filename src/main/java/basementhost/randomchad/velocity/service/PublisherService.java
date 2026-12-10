@@ -1,6 +1,8 @@
 package basementhost.randomchad.velocity.service;
 
+import basementhost.randomchad.storage.AiGatewayStore;
 import basementhost.randomchad.storage.MariaDb;
+import basementhost.randomchad.velocity.config.AiGatewaySettings;
 import basementhost.randomchad.velocity.config.ProxyConfig;
 import basementhost.randomchad.velocity.config.SharedSnapshot;
 import basementhost.randomchad.velocity.lang.Messages;
@@ -18,6 +20,7 @@ import java.util.function.Consumer;
 
 public final class PublisherService implements AutoCloseable {
 	private final Path configPath;
+	private final Path gatewayPath;
 	private final Logger logger;
 	private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(task -> {
 		Thread thread = new Thread(task, "ChadChatVelocity-config");
@@ -27,10 +30,12 @@ public final class PublisherService implements AutoCloseable {
 	private volatile Messages messages = new Messages("en_us");
 	private SharedSnapshot schema;
 	private ConfigPublisher publisher;
+	private volatile AiGatewayService gateway;
 	private boolean heartbeatFailed;
 
 	public PublisherService(Path dataDirectory, Logger logger) {
 		this.configPath = dataDirectory.resolve("config.yml");
+		this.gatewayPath = dataDirectory.resolve("ai-gateway.yml");
 		this.logger = logger;
 	}
 
@@ -41,11 +46,8 @@ public final class PublisherService implements AutoCloseable {
 	private void initialize() {
 		try {
 			Files.createDirectories(configPath.getParent());
-			if (Files.notExists(configPath)) {
-				try (var template = resource("/config.yml")) {
-					Files.copy(template, configPath);
-				}
-			}
+			copyDefault(configPath, "/config.yml");
+			copyDefault(gatewayPath, "/velocity-ai-gateway.yml");
 			try (var defaults = resource("/chadchat-paper-defaults.yml")) {
 				schema = new SharedSnapshot(defaults);
 			}
@@ -55,6 +57,7 @@ public final class PublisherService implements AutoCloseable {
 				return;
 			}
 			publisher = new ConfigPublisher(initial.bootstrap(), schema);
+			startGateway(initial.bootstrap());
 			worker.scheduleWithFixedDelay(this::heartbeat, 0, initial.bootstrap().pollSeconds(), TimeUnit.SECONDS);
 		} catch (IllegalArgumentException e) {
 			logger.warn("ChadChatVelocity could not start configuration publishing: {}", e.getMessage());
@@ -92,7 +95,9 @@ public final class PublisherService implements AutoCloseable {
 			return messages.get("restart-required");
 		}
 		if (action == Action.VALIDATE) {
-			schema.prepare(current.contents());
+			var draft = schema.prepare(current.contents());
+			ConfigPublisher.checkGateway(draft.managedPayload(),
+					gateway != null && publisher != null && publisher.matches(current.bootstrap()));
 			if (current.bootstrap().enabled()) {
 				current.bootstrap().openDatabase();
 			}
@@ -110,8 +115,8 @@ public final class PublisherService implements AutoCloseable {
 				yield messages.get("status", status.group(), status.proxyId(),
 						status.publisherId() == null ? "-" : status.publisherId(), status.version());
 			}
-			case PUBLISH -> messages.get("published", publisher.publish(current));
-			case ROLLBACK -> messages.get("rolled-back", version, publisher.rollback(current, version));
+			case PUBLISH -> messages.get("published", publisher.publish(current, gateway != null));
+			case ROLLBACK -> messages.get("rolled-back", version, publisher.rollback(current, version, gateway != null));
 			case VALIDATE -> throw new AssertionError("VALIDATE is handled before opening a database");
 		};
 	}
@@ -124,17 +129,50 @@ public final class PublisherService implements AutoCloseable {
 
 	private void heartbeat() {
 		try {
-			publisher.status();
+			var current = publisher.status();
+			if (gateway != null) {
+				gateway.setActive(current.gatewayEnabled() && current.proxyId().equals(current.publisherId()));
+			}
 			if (heartbeatFailed) {
 				logger.info("ChadChatVelocity configuration sync recovered.");
 				heartbeatFailed = false;
 			}
 		} catch (SQLException | IllegalArgumentException e) {
+			if (gateway != null) {
+				gateway.setActive(false);
+			}
 			if (!heartbeatFailed && !worker.isShutdown()) {
 				String detail = e instanceof SQLException sql ? sql.getSQLState() : e.getMessage();
 				logger.warn("ChadChatVelocity could not update its configuration sync status: {}", detail);
 				heartbeatFailed = true;
 			}
+		}
+	}
+
+	private static void copyDefault(Path target, String resourcePath) throws IOException {
+		if (Files.notExists(target)) {
+			try (var template = resource(resourcePath)) {
+				Files.copy(template, target);
+			}
+		}
+	}
+
+	private synchronized void startGateway(ProxyConfig.Bootstrap bootstrap) {
+		if (worker.isShutdown()) {
+			return;
+		}
+		try {
+			AiGatewaySettings settings = AiGatewaySettings.load(gatewayPath);
+			if (settings.enabled()) {
+				gateway = new AiGatewayService(new AiGatewayStore(bootstrap.openDatabase(), bootstrap.group()),
+						settings, logger);
+				gateway.start();
+				logger.info("ChadChatVelocity AI gateway is ready for group {}.", bootstrap.group());
+			}
+		} catch (IOException e) {
+			logger.warn("Could not read ai-gateway.yml.");
+		} catch (IllegalArgumentException e) {
+			logger.warn("Could not enable ChadChatVelocity AI gateway. {}", e.getMessage());
 		}
 	}
 
@@ -147,8 +185,11 @@ public final class PublisherService implements AutoCloseable {
 	}
 
 	@Override
-	public void close() {
+	public synchronized void close() {
 		worker.shutdownNow();
+		if (gateway != null) {
+			gateway.close();
+		}
 	}
 
 	public enum Action {

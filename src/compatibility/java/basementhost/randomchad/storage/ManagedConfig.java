@@ -20,6 +20,7 @@ public record ManagedConfig(Map<String, Object> settings, List<WordList> wordLis
 	private static final ManagedConfig EMPTY = new ManagedConfig(Map.of(), null);
 	private static final Map<String, Kind> FIELDS = Map.ofEntries(
 			Map.entry("cross-server-chat.format", Kind.CHAT_FORMAT),
+			Map.entry("ai-gateway.enabled", Kind.BOOLEAN),
 			Map.entry("translation.enabled", Kind.BOOLEAN),
 			Map.entry("translation.max-length", Kind.MESSAGE_LENGTH),
 			Map.entry("translation.button.text", Kind.TEXT),

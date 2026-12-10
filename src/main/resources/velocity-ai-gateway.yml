@@ -1,0 +1,38 @@
+# Proxy-local provider configuration. This file is kept out of configuration snapshots.
+# Enable cross-server in config.yml and restart after editing this file.
+# Publish managed.ai-gateway.enabled: true from config.yml to route Paper requests here.
+enabled: false
+
+translation:
+  provider:
+    base-url: "https://api.openai.com"
+    # Optional full URL. Leave blank to append /v1/chat/completions to base-url.
+    endpoint: ""
+    model: "gpt-6-luna"
+    api-key: ""
+    # Multiple keys are rotated. A non-empty list takes precedence over api-key.
+    api-keys: []
+  request:
+    timeout-millis: 15000
+    # Sends max_completion_tokens to OpenAI and max_tokens to other translation providers.
+    max-completion-tokens: 600
+    reasoning-effort: ""
+    include-temperature: false
+    temperature: 0.2
+    max-retries: 1
+
+ai-moderation:
+  provider:
+    base-url: "https://api.openai.com"
+    endpoint: ""
+    model: "gpt-6-luna"
+    api-key: ""
+    api-keys: []
+  request:
+    timeout-millis: 15000
+    # Only sent to the official OpenAI endpoint for moderation.
+    max-completion-tokens: 600
+    reasoning-effort: ""
+    include-temperature: false
+    temperature: 0.2
+    max-retries: 1
